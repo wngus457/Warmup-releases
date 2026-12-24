@@ -8,7 +8,7 @@ Warmup is a desktop app for mobile developers and QA. Write what to check in pla
 
 ![A scenario test on two devices, from start to PASS](images/scenario-test.gif)
 
-<sub>The app's interface is in Korean. These images show the real interface with a made-up app and sample data.</sub>
+<sub>The app is available in English and Korean. These images show the real interface in Korean, with a made-up app and sample data.</sub>
 
 ## What it does
 
@@ -78,7 +78,7 @@ This is a test release without Apple signing and notarization, so macOS blocks i
 
 ## Updates
 
-When a new version is out, **설정 › 버전** (Settings › Version) shows it. Press **설치** (Install) and the app updates itself and reopens. Every update file is signed, and the app refuses one whose signature does not match.
+When a new version is out, **Settings › General › Version** shows it. Press **Install** and the app updates itself and reopens. In version 0.1.0, which is only in Korean, go to **설정 › 버전** and press **설치**. Every update file is signed, and the app refuses one whose signature does not match.
 
 ## Your data
 
