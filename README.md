@@ -1,38 +1,91 @@
-# Warmup Releases
+<p align="center"><img src="images/icon.png" width="112" alt="Warmup app icon"></p>
+<h1 align="center">Warmup</h1>
+<p align="center">AI runs your mobile app and tells you what broke.</p>
+<p align="center"><b>English</b> · <a href="README.ko.md">한국어</a></p>
+<p align="center"><a href="../../releases/latest"><b>Download for Mac (Apple silicon)</b></a></p>
 
-Warmup 데스크톱 앱의 설치 파일과 자동 업데이트 정보를 배포하는 저장소입니다.
-최신 버전은 [Releases](../../releases/latest)에서 받습니다.
+Warmup is a desktop app for mobile developers and QA. Write what to check in plain sentences, and an AI operates your Android or iOS app on a real screen, step by step. It ends with a PASS, FAIL or BLOCKED verdict and a report with screenshots. Logs, network calls and performance are recorded along the way.
 
-## 받을 파일
+![A scenario test on two devices, from start to PASS](images/scenario-test.gif)
 
-| 운영체제 | 파일 |
-|---|---|
-| macOS 11 이상, Apple 실리콘 (M1 이후) | `Warmup_x.y.z_aarch64.dmg` |
+<sub>The app's interface is in Korean. These images show the real interface with a made-up app and sample data.</sub>
 
-내 Mac의 칩은 Apple 메뉴 → "이 Mac에 관하여"에서 봅니다. "칩: Apple M…"이면 Apple 실리콘입니다.
-Intel Mac과 Windows용은 아직 배포하지 않습니다.
+## What it does
 
-## 설치
+### Run a scenario
 
-1. `.dmg`를 열고 Warmup을 "응용 프로그램" 폴더로 끌어 놓습니다.
-2. 응용 프로그램 폴더에서 Warmup을 엽니다.
+Write numbered steps and what you expect after each one.
 
-지금은 Apple 서명과 공증이 없는 테스트 배포라서 처음 열 때 macOS가 막습니다. 한 번만 허용하면 됩니다.
+```
+Purpose: signing in on another device signs out the first one
+Setup: two devices (A, B)
+1. Open the app on A and sign in → Expect: the home screen appears
+2. Sign in on B with the same account → Expect: the home screen appears on B
+3. Go back to A → Expect: a "signed in on another device" notice appears
+```
 
-1. Warmup을 열고, 경고 창에서 **완료**를 누릅니다.
-2. 시스템 설정 → **개인정보 보호 및 보안**을 열고, 아래쪽 Warmup 안내 옆의 **그래도 열기**를 누릅니다.
+- Test on several devices at once, and mix Android and iOS in one test.
+- If the AI needs something only you know, such as a verification code, it asks you and waits.
+- After a PASS, the same test can be replayed without AI. It is faster and uses no tokens.
+- A crash of the tested app turns the verdict into FAIL, whatever the AI decided.
+- The AI is instructed not to press purchase, delete or report buttons.
 
-## 업데이트
+### See where the AI went
 
-새 버전이 나오면 앱의 **설정 › 버전**에 "새 버전"이 표시됩니다. **설치**를 누르면 내려받아 설치한 뒤 앱이 다시 열립니다.
+The screen flow graph draws every screen the AI visited, with one line color per device.
 
-## 릴리스에 들어 있는 것
+![Screen flow graph of a test on two devices](images/screen-flow.png)
 
-| 파일 | 용도 |
-|---|---|
-| `*_aarch64.dmg` | 설치 파일 |
-| `*.app.tar.gz`, `*.app.tar.gz.sig` | 자동 업데이트용 파일과 그 서명 |
-| `latest.json` | 자동 업데이트 정보. 앱이 이 파일로 새 버전을 확인합니다 |
+### Turn a description into scenarios
 
-업데이트 파일은 업데이트 키로 서명합니다. 서명이 맞지 않는 파일은 앱이 설치하지 않습니다.
-이 저장소가 공개인 이유는 앱이 로그인 없이 이 파일들을 받아야 하기 때문입니다. 소스는 빌드 머신에서만 받아 쓰고 여기에는 올라오지 않습니다.
+Describe a fix or a feature, or paste existing test code. Warmup splits it into scenarios you can edit and run one after another.
+
+![Scenarios generated from a short description](images/scenario-generation.png)
+
+### Look back at every test
+
+Each run keeps its verdict, reason, time and tokens. Run it again with the same settings, or open the report as Markdown or PDF.
+
+![Test history](images/history.png)
+
+### Check logs, network and performance
+
+Live system logs, your app's own events, network calls with foldable JSON, and CPU, memory and dropped frames.
+
+![Network calls with a JSON response](images/network.png)
+
+On Android, network calls appear when your debug build uses OkHttp `HttpLoggingInterceptor` at `BODY` level. On iOS, only the method, host, status and time are available.
+
+## What you need
+
+- A Mac with Apple silicon (M1 or later), macOS 11 or later
+- For Android: `adb`, which comes with Android Studio
+- For iOS: Xcode
+- For AI features: a Claude, ChatGPT (Codex) or Gemini account. Warmup uses that service's command-line tool and helps you install it and sign in.
+
+Intel Mac and Windows versions are not released yet. iOS has been checked on simulators, but not yet on a real iPhone. Codex and Gemini have not yet been tested with a real account.
+
+## Install
+
+1. Download `Warmup_x.y.z_aarch64.dmg` from [Releases](../../releases/latest).
+2. Open it and drag Warmup into the Applications folder.
+3. Open Warmup.
+
+This is a test release without Apple signing and notarization, so macOS blocks it the first time. Allow it once:
+
+1. Open Warmup and press **Done** in the warning.
+2. Go to System Settings → **Privacy & Security**, scroll down to the message about Warmup, and press **Open Anyway**.
+
+## Updates
+
+When a new version is out, **설정 › 버전** (Settings › Version) shows it. Press **설치** (Install) and the app updates itself and reopens. Every update file is signed, and the app refuses one whose signature does not match.
+
+## Your data
+
+- There is no Warmup server and no Warmup account. Reports, logs and screenshots stay on your Mac.
+- During a test, the AI service you chose receives what it needs to do the job, such as your scenario, the app's screens and the log lines it looks up.
+- Passwords of test accounts are kept in the macOS Keychain. Warmup types them in for the AI, so they are not in the prompt or the report.
+
+## About this repository
+
+It holds the installers and the update information, not the source code. In each release, the `.dmg` is the installer. The `.app.tar.gz`, `.sig` and `latest.json` files are for automatic updates.
