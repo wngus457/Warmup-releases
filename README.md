@@ -86,6 +86,10 @@ When a new version is out, **Settings › General › Version** shows it. Press 
 - During a test, the AI service you chose receives what it needs to do the job, such as your scenario, the app's screens and the log lines it looks up.
 - Passwords of test accounts are kept in the macOS Keychain. Warmup types them in for the AI, so they are not in the prompt or the report.
 
+## Feedback
+
+Found a bug or missing something? [Open an issue](../../issues/new/choose) in English or Korean. Issues are public, so remove passwords, personal data and private app screens from logs and screenshots first. The source code is not here, so pull requests cannot change the app.
+
 ## About this repository
 
 It holds the installers and the update information, not the source code. In each release, the `.dmg` is the installer. The `.app.tar.gz`, `.sig` and `latest.json` files are for automatic updates.
