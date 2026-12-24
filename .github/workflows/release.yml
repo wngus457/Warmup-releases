@@ -1,0 +1,123 @@
+# Actions → Release → Run workflow (tag: v0.1.0): builds the app from the PRIVATE source repo
+# wngus457/Warmup at that tag and publishes it here with latest.json for the in-app updater.
+# Same setup as Looper-releases, but Apple silicon only. It runs in this public repo because Actions
+# minutes are free for public repos; the source is only checked out on the runner, never committed
+# here. Logs are public, so nothing secret may be printed.
+#
+# Before running: bump package.json "version" in the source repo, commit, and push an annotated tag
+# there. The tag message becomes the release notes shown in the app:
+#   git tag -a v0.2.0 -m "바뀐 점" && git push origin v0.2.0
+#
+# Environment "release" (required reviewer, branch master) holds every secret:
+#   SOURCE_TOKEN               fine-grained token, Contents: read on wngus457/Warmup only
+#   TAURI_SIGNING_PRIVATE_KEY  contents of ~/.tauri/warmup.key (signs updates, not the app)
+#   APPLE_CERTIFICATE (base64 .p12), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
+#   APPLE_ID, APPLE_PASSWORD (app-specific password), APPLE_TEAM_ID
+# Without the APPLE_* secrets the app is only ad-hoc signed: it works, but macOS blocks the first
+# launch until the user allows it. Set all six and the next release is signed and notarized.
+#
+# The release stays a draft until the build succeeded and latest.json is in it, so a failed or
+# cancelled run never reaches the app.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag in wngus457/Warmup, e.g. v0.1.0"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: macos-latest
+    environment: release
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: wngus457/Warmup
+          ref: refs/tags/${{ inputs.tag }}
+          token: ${{ secrets.SOURCE_TOKEN }}
+          persist-credentials: false
+
+      - name: Tag matches the app version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "$TAG" = "v$version" || { echo "tag $TAG but package.json is $version"; exit 1; }
+
+      # A lightweight tag has no message of its own (git would show the commit's), so use a fixed text.
+      - name: Release notes from the tag message
+        env:
+          GH_TOKEN: ${{ secrets.SOURCE_TOKEN }}
+        run: |
+          read -r type sha < <(gh api "repos/wngus457/Warmup/git/ref/tags/$TAG" -q '.object | "\(.type) \(.sha)"')
+          if [ "$type" = tag ]; then
+            gh api "repos/wngus457/Warmup/git/tags/$sha" -q .message > "$RUNNER_TEMP/notes.md"
+          else
+            echo "설치 방법은 이 저장소의 README를 보세요." > "$RUNNER_TEMP/notes.md"
+          fi
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      # Empty APPLE_* variables would make the bundler try to sign with nothing, so only pass them when set.
+      - name: Build
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set=0
+          for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!v}" ]; then set=$((set + 1)); else unset "$v"; fi
+          done
+          case $set in
+            0) echo "::warning::No Apple secrets: ad-hoc signed, not notarized" ;;
+            6) ;;
+            *) echo "Only $set of the 6 APPLE_* secrets are set"; exit 1 ;;
+          esac
+          pnpm tauri build --target aarch64-apple-darwin
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=${TAG#v}
+          mkdir out
+          cd src-tauri/target/aarch64-apple-darwin/release/bundle
+          cp "dmg/Warmup_${version}_aarch64.dmg" "$GITHUB_WORKSPACE/out/"
+          cp macos/Warmup.app.tar.gz "$GITHUB_WORKSPACE/out/Warmup_aarch64.app.tar.gz"
+          cp macos/Warmup.app.tar.gz.sig "$GITHUB_WORKSPACE/out/Warmup_aarch64.app.tar.gz.sig"
+          cd "$GITHUB_WORKSPACE/out"
+          jq -n --arg version "$version" --rawfile notes "$RUNNER_TEMP/notes.md" --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --rawfile sig Warmup_aarch64.app.tar.gz.sig \
+            --arg url "https://github.com/$GH_REPO/releases/download/$TAG/Warmup_aarch64.app.tar.gz" \
+            '{version: $version, notes: ($notes | rtrimstr("\n")), pub_date: $date,
+              platforms: {"darwin-aarch64": {signature: ($sig | rtrimstr("\n")), url: $url}}}' > latest.json
+          # A re-run replaces the files of the same tag.
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --draft --target "$GITHUB_REF_NAME" --title "Warmup $TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "$TAG" ./* --clobber
+          gh release edit "$TAG" --draft=false --latest
